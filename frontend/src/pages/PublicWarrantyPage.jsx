@@ -6,7 +6,9 @@ import {
   AlertCircle, Check, ArrowRight, ExternalLink, Camera, Wrench, Search
 } from 'lucide-react';
 
-const API_BASE = 'http://localhost:5000/api';
+import { getApiBaseUrl } from '../services/api';
+
+const API_BASE = getApiBaseUrl();
 
 export default function PublicWarrantyPage() {
   const { token } = useParams();

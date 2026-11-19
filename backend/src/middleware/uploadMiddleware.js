@@ -2,9 +2,23 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-const uploadDir = path.join(__dirname, '../../uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+let uploadDir = path.join(__dirname, '../../uploads');
+
+// Safe directory creation supporting serverless read-only filesystems
+try {
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+} catch (err) {
+  // Fallback to /tmp in serverless environment if root directory is read-only
+  uploadDir = path.join('/tmp', 'uploads');
+  try {
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+  } catch (tmpErr) {
+    console.warn('[Upload Warning] Could not create fallback upload directory in /tmp:', tmpErr.message);
+  }
 }
 
 const storage = multer.diskStorage({

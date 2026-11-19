@@ -7,7 +7,9 @@ import {
 } from 'lucide-react';
 import QrScannerModal from '../components/common/QrScannerModal';
 
-const API_BASE = 'http://localhost:5000/api';
+import { getApiBaseUrl } from '../services/api';
+
+const API_BASE = getApiBaseUrl();
 
 export default function PublicClaimTrackingPage() {
   const navigate = useNavigate();
