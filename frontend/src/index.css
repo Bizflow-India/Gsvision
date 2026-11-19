@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-primary: #0B192C;
+    --color-primary-light: #1E3E62;
+    --color-accent: #0088CC;
+    --color-accent-hover: #0070A8;
+    --color-dark: #070F1B;
+    --color-surface: #FFFFFF;
+    --color-surface-alt: #F8FAFC;
+    --color-border: #E2E8F0;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 font-sans antialiased selection:bg-sky-600 selection:text-white min-h-screen;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  #root {
+    @apply min-h-screen flex flex-col w-full m-0 p-0 text-left border-none max-w-none;
+  }
+}
+
+/* Custom scrollbar for modern enterprise look */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
