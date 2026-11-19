@@ -1,10 +1,18 @@
 import axios from 'axios';
 
-// Resolves the API base URL cleanly whether configured with or without trailing /api
+// Resolves the API base URL cleanly:
+// 1. If VITE_API_URL is explicitly set, use it.
+// 2. If running on a Vercel deployment (*.vercel.app), default directly to the deployed backend.
+// 3. Otherwise (local development), use relative '/api' proxied by Vite.
 export const getApiBaseUrl = () => {
-  const envUrl = import.meta.env.VITE_API_URL;
-  if (!envUrl) return '/api';
-  return envUrl.endsWith('/api') ? envUrl : `${envUrl.replace(/\/+$/, '')}/api`;
+  if (import.meta.env.VITE_API_URL) {
+    const envUrl = import.meta.env.VITE_API_URL;
+    return envUrl.endsWith('/api') ? envUrl : `${envUrl.replace(/\/+$/, '')}/api`;
+  }
+  if (typeof window !== 'undefined' && window.location.hostname.includes('vercel.app')) {
+    return 'https://gs-computer-backend.vercel.app/api';
+  }
+  return '/api';
 };
 
 const api = axios.create({
