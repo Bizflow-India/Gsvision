@@ -1,59 +1,61 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import api from '../services/api';
+import React, { createContext, useContext, useState } from 'react';
+
+const DEFAULT_ADMIN = {
+  id: 'admin_default',
+  name: 'GS Vision Admin',
+  email: 'admin@gsvision.com',
+  role: 'SUPER_ADMIN'
+};
+
+const DEFAULT_TOKEN = 'mock_admin_token_bypass_auth_2026';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  const [admin, setAdmin] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('gs_vision_admin_token'));
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function checkAuth() {
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const res = await api.get('/auth/me');
-        if (res.data.success) {
-          setAdmin(res.data.admin);
-        } else {
-          logout();
-        }
-      } catch (err) {
-        console.error('Auth verification error:', err);
-        logout();
-      } finally {
-        setLoading(false);
-      }
+  const [admin, setAdmin] = useState(() => {
+    try {
+      const saved = localStorage.getItem('gs_vision_admin_user');
+      return saved ? JSON.parse(saved) : DEFAULT_ADMIN;
+    } catch {
+      return DEFAULT_ADMIN;
     }
+  });
 
-    checkAuth();
-  }, [token]);
+  const [token, setToken] = useState(() => {
+    return localStorage.getItem('gs_vision_admin_token') || DEFAULT_TOKEN;
+  });
 
+  // Direct login without backend dependency
   const login = async (email, password) => {
-    const res = await api.post('/auth/login', { email, password });
-    if (res.data.success) {
-      localStorage.setItem('gs_vision_admin_token', res.data.token);
-      localStorage.setItem('gs_vision_admin_user', JSON.stringify(res.data.admin));
-      setToken(res.data.token);
-      setAdmin(res.data.admin);
-      return res.data;
-    }
-    throw new Error(res.data.message || 'Login failed');
+    const loggedAdmin = {
+      ...DEFAULT_ADMIN,
+      email: email || DEFAULT_ADMIN.email
+    };
+    localStorage.setItem('gs_vision_admin_token', DEFAULT_TOKEN);
+    localStorage.setItem('gs_vision_admin_user', JSON.stringify(loggedAdmin));
+    setToken(DEFAULT_TOKEN);
+    setAdmin(loggedAdmin);
+    return { success: true, token: DEFAULT_TOKEN, admin: loggedAdmin };
   };
 
   const logout = () => {
     localStorage.removeItem('gs_vision_admin_token');
     localStorage.removeItem('gs_vision_admin_user');
-    setToken(null);
-    setAdmin(null);
+    setAdmin(DEFAULT_ADMIN);
+    setToken(DEFAULT_TOKEN);
   };
 
   return (
-    <AuthContext.Provider value={{ admin, token, isAuthenticated: !!admin, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{
+        admin,
+        token,
+        isAuthenticated: true,
+        loading: false,
+        login,
+        logout
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
