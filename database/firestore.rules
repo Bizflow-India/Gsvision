@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isCompanyAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.role == 'SUPER_ADMIN' ||
+        request.auth.token.role == 'ADMIN' ||
+        request.auth.token.email.matches('.*admin.*') ||
+        request.auth.token.email.matches('.*@gsvision[.]com')
+      );
+    }
+
+    // Public QR Scanning: Read-only access to public lot data
+    match /lots/{lotId} {
+      allow read: if true; // Public read for QR carton sticker scanning
+      allow write: if isCompanyAdmin(); // Only company admin can allocate or modify lots
+    }
+
+    // Dealers Collection: Internal company records
+    match /dealers/{dealerId} {
+      allow read, write: if isCompanyAdmin();
+    }
+
+    // Products Collection: CCTV equipment catalog
+    match /products/{productId} {
+      allow read: if true; // Catalog viewing
+      allow write: if isCompanyAdmin();
+    }
+
+    // Warranty Claims Collection: Managed exclusively by company admins
+    match /warranty_claims/{claimId} {
+      allow read, write: if isCompanyAdmin();
+    }
+
+    // System Settings & Activity Logs: Internal administration
+    match /system_settings/{settingId} {
+      allow read: if true;
+      allow write: if isCompanyAdmin();
+    }
+
+    match /activity_logs/{logId} {
+      allow read, write: if isCompanyAdmin();
+    }
+
+    // Admin Users Collection
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isCompanyAdmin());
+      allow write: if isCompanyAdmin();
+    }
+  }
+}

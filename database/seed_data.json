@@ -1,0 +1,76 @@
+{
+  "system_settings": {
+    "general": {
+      "companyName": "GS Vision",
+      "supportEmail": "support@gsvision.com",
+      "supportPhone": "+91 98765 43210",
+      "companyAddress": "GS Vision Commercial Hub, Electronics Market, Mumbai - 400001",
+      "defaultWarrantyYears": 1,
+      "expiringSoonThresholdDays": 30,
+      "scanBaseUrl": "http://localhost:5173/scan/"
+    }
+  },
+  "initial_products": [
+    {
+      "name": "GS 4K Ultra HD Dome IP Camera",
+      "category": "Dome Camera",
+      "modelNumber": "GS-D4K-PRO",
+      "description": "8MP outdoor dome IP camera with smart dual illumination color night vision and IP67 weather resistance.",
+      "defaultWarrantyYears": 2,
+      "specifications": {
+        "Resolution": "8MP 4K Ultra HD",
+        "Lens": "2.8mm Wide Angle",
+        "NightVision": "30m Full Color IR",
+        "Enclosure": "IK10 Vandal / IP67"
+      }
+    },
+    {
+      "name": "GS Long Range Bullet IP Camera",
+      "category": "Bullet Camera",
+      "modelNumber": "GS-B5MP-LR",
+      "description": "5MP weatherproof long range surveillance bullet camera with 80m IR illumination.",
+      "defaultWarrantyYears": 1,
+      "specifications": {
+        "Resolution": "5MP HD",
+        "Lens": "6mm Telephoto",
+        "NightVision": "80m Smart IR",
+        "Enclosure": "IP67 Weatherproof"
+      }
+    },
+    {
+      "name": "GS 32-Channel 4K AI Network Video Recorder",
+      "category": "NVR",
+      "modelNumber": "GS-NVR-32AI",
+      "description": "32 Channel 4K enterprise NVR with 4 SATA bays, H.265+ compression, and AI perimeter protection.",
+      "defaultWarrantyYears": 3,
+      "specifications": {
+        "Channels": "32 IP Channels",
+        "Storage": "4x SATA up to 16TB each",
+        "Decoding": "4K @ 30fps",
+        "Bandwidth": "320 Mbps Inbound"
+      }
+    }
+  ],
+  "sample_dealers": [
+    {
+      "companyName": "Sharma Security Solutions",
+      "name": "Rajesh Sharma",
+      "email": "rajesh@sharmasecurity.com",
+      "mobile": "+91 98765 11001",
+      "gstNumber": "27AAAAA1234A1Z5",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "pincode": "400001"
+    },
+    {
+      "companyName": "Apex Surveillance Hub",
+      "name": "Amit Patel",
+      "email": "amit@apexsurveillance.com",
+      "mobile": "+91 98765 22002",
+      "gstNumber": "24BBBBB5678B1Z2",
+      "city": "Ahmedabad",
+      "state": "Gujarat",
+      "pincode": "380001"
+    }
+  ]
+}
