@@ -19,7 +19,12 @@ import {
 } from '../types';
 
 const rawApiBase = (import.meta as any).env?.VITE_API_BASE_URL as string | undefined;
-const API_BASE = rawApiBase ? rawApiBase.replace(/\/+$/, '') : '/api';
+const trimmedApiBase = rawApiBase?.trim().replace(/\/+$/, '');
+const API_BASE = trimmedApiBase
+  ? trimmedApiBase.endsWith('/api')
+    ? trimmedApiBase
+    : `${trimmedApiBase}/api`
+  : '/api';
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -47,7 +52,7 @@ export const authApi = {
 
 export const publicApi = {
   getPublicLot: (qrToken: string) => api.get<ApiResponse<PublicLotQr>>(`/public/lot/${qrToken}`),
-  getQrImageUrl: (qrToken: string) => `/api/public/lot/${qrToken}/qr-image`,
+  getQrImageUrl: (qrToken: string) => `${API_BASE}/public/lot/${qrToken}/qr-image`,
 };
 
 export const qrInventoryApi = {
@@ -68,7 +73,7 @@ export const qrInventoryApi = {
   getQrByToken: (token: string) =>
     api.get<ApiResponse<ProductQrCode>>(`/admin/qr-inventory/token/${token}`),
   getQrDownloadUrl: (id: string, size = 400) =>
-    `/api/admin/qr-inventory/${id}/qr-image?size=${size}`,
+    `${API_BASE}/admin/qr-inventory/${id}/qr-image?size=${size}`,
 };
 
 export const adminApi = {
@@ -107,7 +112,7 @@ export const adminApi = {
   allocateLot: (data: LotAllocationRequest) => api.post<ApiResponse<Lot>>('/admin/lots/allocate', data),
   voidLot: (id: string, reason: string) =>
     api.patch<ApiResponse<Lot>>(`/admin/lots/${id}/void`, null, { params: { reason } }),
-  getLotQrDownloadUrl: (id: string) => `/api/admin/lots/${id}/qr-image`,
+  getLotQrDownloadUrl: (id: string) => `${API_BASE}/admin/lots/${id}/qr-image`,
 
   // Warranty Claims
   getClaims: (status?: string, dealerId?: string, search?: string) =>
@@ -120,15 +125,15 @@ export const adminApi = {
   // Reports
   exportLotsCsvUrl: () => {
     const token = localStorage.getItem('gsvision_admin_token') || sessionStorage.getItem('gsvision_admin_token');
-    return token ? `/api/admin/reports/lots/csv?token=${encodeURIComponent(token)}` : '/api/admin/reports/lots/csv';
+    return token ? `${API_BASE}/admin/reports/lots/csv?token=${encodeURIComponent(token)}` : `${API_BASE}/admin/reports/lots/csv`;
   },
   exportDealersCsvUrl: () => {
     const token = localStorage.getItem('gsvision_admin_token') || sessionStorage.getItem('gsvision_admin_token');
-    return token ? `/api/admin/reports/dealers/csv?token=${encodeURIComponent(token)}` : '/api/admin/reports/dealers/csv';
+    return token ? `${API_BASE}/admin/reports/dealers/csv?token=${encodeURIComponent(token)}` : `${API_BASE}/admin/reports/dealers/csv`;
   },
   exportClaimsCsvUrl: () => {
     const token = localStorage.getItem('gsvision_admin_token') || sessionStorage.getItem('gsvision_admin_token');
-    return token ? `/api/admin/reports/claims/csv?token=${encodeURIComponent(token)}` : '/api/admin/reports/claims/csv';
+    return token ? `${API_BASE}/admin/reports/claims/csv?token=${encodeURIComponent(token)}` : `${API_BASE}/admin/reports/claims/csv`;
   },
   downloadCsv: async (url: string, filename: string) => {
     const response = await api.get(url, { responseType: 'blob' });
