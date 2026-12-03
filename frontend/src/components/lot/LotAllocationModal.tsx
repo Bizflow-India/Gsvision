@@ -169,7 +169,17 @@ export const LotAllocationModal: React.FC<LotAllocationModalProps> = ({
     }
   };
 
-  // Keep hardware scanner input focused when in Step 2
+  // Auto-start camera by default when entering Step 2; stop camera when leaving Step 2
+  useEffect(() => {
+    if (!isOpen) return;
+    if (step === 2) {
+      startCamera();
+    } else {
+      stopCamera();
+    }
+  }, [isOpen, step]);
+
+  // Keep hardware scanner input focused when in Step 2 (if camera is turned off)
   useEffect(() => {
     if (step === 2 && !isCameraActive && !isManualModalOpen) {
       const timer = setTimeout(() => {
@@ -434,6 +444,10 @@ export const LotAllocationModal: React.FC<LotAllocationModalProps> = ({
           processScannedCode(decodedText);
         },
       });
+      if (!document.getElementById('allocation-camera-viewport')) {
+        await started.session.stop();
+        return;
+      }
       cameraSessionRef.current = started.session;
     } catch (err: any) {
       console.warn('Failed to start camera:', err);
