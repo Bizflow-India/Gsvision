@@ -443,12 +443,20 @@ public class LotService {
 
     public List<Lot> getAllLots(String search, String dealerId, String productId, String status)
             throws ExecutionException, InterruptedException {
-        List<Lot> lots = lotRepository.findAll();
+        java.util.concurrent.CompletableFuture<List<Lot>> lotsFuture = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                return lotRepository.findAll();
+            } catch (Exception e) {
+                throw new java.util.concurrent.CompletionException(e);
+            }
+        });
+        int thresholdDays = warrantyService.getExpiringSoonThresholdDays();
+        List<Lot> lots = lotsFuture.get();
         List<Lot> filtered = new ArrayList<>();
 
         for (Lot lot : lots) {
             String dynamicStatus = warrantyService.evaluateWarrantyStatus(
-                    lot.getWarrantyExpiryDate(), lot.getWarrantyStatus());
+                    lot.getWarrantyExpiryDate(), lot.getWarrantyStatus(), thresholdDays);
             lot.setWarrantyStatus(dynamicStatus);
 
             if (dealerId != null && !dealerId.isBlank() && !"ALL".equalsIgnoreCase(dealerId)

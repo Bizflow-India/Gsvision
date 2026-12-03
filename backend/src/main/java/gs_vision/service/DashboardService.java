@@ -71,9 +71,7 @@ public class DashboardService {
     }
 
     public DashboardStatsResponse getAdminDashboardStats() throws ExecutionException, InterruptedException {
-        // Warm settings cache before parallel fan-out so warranty evaluations hit memory cache
-        warrantyService.evaluateWarrantyStatus("2099-01-01", "ACTIVE");
-
+        CompletableFuture<Integer> thresholdFuture = supplyBlocking(warrantyService::getExpiringSoonThresholdDays);
         CompletableFuture<List<Dealer>> dealersFuture = supplyBlocking(dealerRepository::findAll);
         CompletableFuture<List<Product>> productsFuture = supplyBlocking(productRepository::findAll);
         CompletableFuture<List<Lot>> lotsFuture = supplyBlocking(lotRepository::findAll);
@@ -81,6 +79,7 @@ public class DashboardService {
         CompletableFuture<List<ActivityLog>> recentLogsFuture = supplyBlocking(() -> activityLogRepository.findRecent(10));
         CompletableFuture<List<ProductQrCode>> batchesFuture = supplyBlocking(() -> productQrRepository.findBatchQuantitiesSummary(5000));
 
+        int thresholdDays = unwrapFuture(thresholdFuture);
         List<Dealer> dealers = unwrapFuture(dealersFuture);
         List<Product> products = unwrapFuture(productsFuture);
         List<Lot> lots = unwrapFuture(lotsFuture);
@@ -102,7 +101,8 @@ public class DashboardService {
         Map<String, Long> monthlyLotAllocation = new TreeMap<>();
 
         for (Lot lot : lots) {
-            String status = warrantyService.evaluateWarrantyStatus(lot.getWarrantyExpiryDate(), lot.getWarrantyStatus());
+            String status = warrantyService.evaluateWarrantyStatus(
+                    lot.getWarrantyExpiryDate(), lot.getWarrantyStatus(), thresholdDays);
             switch (status) {
                 case "ACTIVE" -> activeWarranties++;
                 case "EXPIRING_SOON" -> expiringSoon++;

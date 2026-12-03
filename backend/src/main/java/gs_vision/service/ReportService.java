@@ -35,6 +35,7 @@ public class ReportService {
 
     public byte[] exportLotsCsv() throws ExecutionException, InterruptedException {
         List<Lot> lots = lotRepository.findAll();
+        int thresholdDays = warrantyService.getExpiringSoonThresholdDays();
         StringWriter sw = new StringWriter();
         try (CSVWriter writer = new CSVWriter(sw)) {
             writer.writeNext(new String[]{
@@ -44,7 +45,8 @@ public class ReportService {
             });
 
             for (Lot l : lots) {
-                String dynamicStatus = warrantyService.evaluateWarrantyStatus(l.getWarrantyExpiryDate(), l.getWarrantyStatus());
+                String dynamicStatus = warrantyService.evaluateWarrantyStatus(
+                        l.getWarrantyExpiryDate(), l.getWarrantyStatus(), thresholdDays);
                 writer.writeNext(new String[]{
                         l.getLotNumber(),
                         l.getProductName(),

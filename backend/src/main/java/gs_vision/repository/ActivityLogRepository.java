@@ -17,29 +17,18 @@ import java.util.concurrent.Executors;
 public class ActivityLogRepository {
 
     private static final String COLLECTION_NAME = "activity_logs";
-    private static final long CACHE_TTL_MS = 15_000L;
     private static final Executor LOG_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "activity-log-writer");
         t.setDaemon(true);
         return t;
     });
     private final Firestore firestore;
-    private volatile List<ActivityLog> recentCache;
-    private volatile int recentCacheLimit = 0;
-    private volatile long recentCacheAtMs = 0L;
 
     public ActivityLogRepository(Firestore firestore) {
         this.firestore = firestore;
     }
 
-    public void evictCache() {
-        recentCache = null;
-        recentCacheLimit = 0;
-        recentCacheAtMs = 0L;
-    }
-
     public ActivityLog save(ActivityLog logEntity) {
-        evictCache();
         try {
             DocumentReference docRef = firestore.collection(COLLECTION_NAME).document(logEntity.getLogId());
             ApiFuture<WriteResult> future = docRef.set(logEntity);
@@ -58,11 +47,6 @@ public class ActivityLogRepository {
     }
 
     public List<ActivityLog> findRecent(int limit) throws ExecutionException, InterruptedException {
-        long now = System.currentTimeMillis();
-        List<ActivityLog> cached = recentCache;
-        if (cached != null && recentCacheLimit >= limit && (now - recentCacheAtMs) < CACHE_TTL_MS) {
-            return new ArrayList<>(cached.subList(0, Math.min(limit, cached.size())));
-        }
         List<ActivityLog> logs = new ArrayList<>();
         QuerySnapshot query = firestore.collection(COLLECTION_NAME)
                 .limit(limit)
@@ -75,9 +59,6 @@ public class ActivityLogRepository {
             if (a.getTimestamp() == null || b.getTimestamp() == null) return 0;
             return b.getTimestamp().compareTo(a.getTimestamp());
         });
-        recentCache = List.copyOf(logs);
-        recentCacheLimit = limit;
-        recentCacheAtMs = System.currentTimeMillis();
         return logs;
     }
 

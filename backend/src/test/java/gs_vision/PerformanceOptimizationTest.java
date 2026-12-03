@@ -8,11 +8,11 @@ import com.google.cloud.firestore.Firestore;
 import gs_vision.dto.response.DashboardStatsResponse;
 import gs_vision.model.*;
 import gs_vision.repository.*;
-import gs_vision.service.DashboardService;
-import gs_vision.service.WarrantyService;
+import gs_vision.service.*;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 
@@ -23,7 +23,7 @@ class PerformanceOptimizationTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void systemSettingsRepository_cachesSettingsAcrossRepeatedWarrantyEvaluations() throws Exception {
+    void warrantyService_thresholdOverloadEliminatesNPlusOneFirestoreReadsWithoutCaching() throws Exception {
         Firestore firestore = Mockito.mock(Firestore.class);
         CollectionReference collection = Mockito.mock(CollectionReference.class);
         DocumentReference docRef = Mockito.mock(DocumentReference.class);
@@ -45,12 +45,17 @@ class PerformanceOptimizationTest {
         SystemSettingsRepository settingsRepo = new SystemSettingsRepository(firestore);
         WarrantyService warrantyService = new WarrantyService(settingsRepo);
 
+        int thresholdDays = warrantyService.getExpiringSoonThresholdDays();
         for (int i = 0; i < 50; i++) {
-            assertEquals("ACTIVE", warrantyService.evaluateWarrantyStatus("2099-12-31", "ACTIVE"));
+            assertEquals("ACTIVE", warrantyService.evaluateWarrantyStatus("2099-12-31", "ACTIVE", thresholdDays));
         }
 
-        // Firestore should only be queried once across 50 loop evaluations thanks to in-memory cache
+        // Firestore is queried once per request (not cached across requests, and zero N+1 inside loops)
         verify(docRef, times(1)).get();
+
+        // Next independent request reads fresh settings directly from Firestore (no stale cache)
+        warrantyService.getExpiringSoonThresholdDays();
+        verify(docRef, times(2)).get();
     }
 
     @Test
@@ -79,6 +84,14 @@ class PerformanceOptimizationTest {
                         .saleDate("2026-12-01")
                         .warrantyExpiryDate("2099-12-31")
                         .warrantyStatus("ACTIVE")
+                        .build(),
+                Lot.builder()
+                        .lotId("L2")
+                        .dealerName("Dealer 2")
+                        .quantity(10)
+                        .saleDate("2026-12-01")
+                        .warrantyExpiryDate("2099-12-31")
+                        .warrantyStatus("ACTIVE")
                         .build()
         ));
         when(claimRepo.findAll()).thenReturn(List.of(
@@ -86,7 +99,7 @@ class PerformanceOptimizationTest {
         ));
         when(logRepo.findRecent(10)).thenReturn(List.of());
         when(qrRepo.findBatchQuantitiesSummary(5000)).thenReturn(List.of(
-                ProductQrCode.builder().totalQuantity(100).allocatedQuantity(25).availableQuantity(75).status("PARTIALLY_ALLOCATED").build()
+                ProductQrCode.builder().totalQuantity(100).allocatedQuantity(35).availableQuantity(65).status("PARTIALLY_ALLOCATED").build()
         ));
 
         DashboardService service = new DashboardService(
@@ -95,45 +108,49 @@ class PerformanceOptimizationTest {
 
         DashboardStatsResponse stats = service.getAdminDashboardStats();
         assertEquals(1, stats.getTotalDealers());
-        assertEquals(1, stats.getTotalLots());
-        assertEquals(25, stats.getTotalUnitsAllocated());
+        assertEquals(2, stats.getTotalLots());
+        assertEquals(35, stats.getTotalUnitsAllocated());
         assertEquals(100, stats.getTotalUnitsGenerated());
-        assertEquals(25, stats.getTotalAllocatedUnits());
-        assertEquals(75, stats.getTotalAvailableUnits());
+        assertEquals(35, stats.getTotalAllocatedUnits());
+        assertEquals(65, stats.getTotalAvailableUnits());
         assertEquals(1, stats.getPendingClaims());
 
+        verify(settingsRepo, times(1)).getSettings();
         verify(qrRepo, times(1)).findBatchQuantitiesSummary(5000);
         verify(qrRepo, never()).findAll(any(), any(), any(), anyInt());
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void dealerRepository_cachesFindAllAndEvictsOnSave() throws Exception {
-        Firestore firestore = Mockito.mock(Firestore.class);
-        com.google.cloud.firestore.CollectionReference collection = Mockito.mock(com.google.cloud.firestore.CollectionReference.class);
-        com.google.cloud.firestore.DocumentReference docRef = Mockito.mock(com.google.cloud.firestore.DocumentReference.class);
-        com.google.api.core.ApiFuture<com.google.cloud.firestore.QuerySnapshot> queryFuture = Mockito.mock(com.google.api.core.ApiFuture.class);
-        com.google.cloud.firestore.QuerySnapshot querySnapshot = Mockito.mock(com.google.cloud.firestore.QuerySnapshot.class);
-        com.google.api.core.ApiFuture<com.google.cloud.firestore.WriteResult> writeFuture = Mockito.mock(com.google.api.core.ApiFuture.class);
+    void lotService_getAllLots_fetchesSettingsOnceAcrossAllLots() throws ExecutionException, InterruptedException {
+        LotRepository lotRepo = Mockito.mock(LotRepository.class);
+        SystemSettingsRepository settingsRepo = Mockito.mock(SystemSettingsRepository.class);
+        when(settingsRepo.getSettings()).thenReturn(SystemSettings.builder().expiringSoonThresholdDays(30).build());
 
-        when(firestore.collection("dealers")).thenReturn(collection);
-        when(collection.get()).thenReturn(queryFuture);
-        when(queryFuture.get()).thenReturn(querySnapshot);
-        when(querySnapshot.getDocuments()).thenReturn(List.of());
-        when(collection.document(anyString())).thenReturn(docRef);
-        doReturn(writeFuture).when(docRef).set(any(Dealer.class));
-        when(writeFuture.get()).thenReturn(null);
+        List<Lot> manyLots = new ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            manyLots.add(Lot.builder()
+                    .lotId("LOT-" + i)
+                    .warrantyExpiryDate("2099-12-31")
+                    .warrantyStatus("ACTIVE")
+                    .createdAt("2026-12-01T00:00:00Z")
+                    .build());
+        }
+        when(lotRepo.findAll()).thenReturn(manyLots);
 
-        DealerRepository repo = new DealerRepository(firestore);
+        LotService lotService = new LotService(
+                lotRepo,
+                Mockito.mock(DealerRepository.class),
+                Mockito.mock(ProductRepository.class),
+                Mockito.mock(ProductQrRepository.class),
+                Mockito.mock(ProductWarrantyRepository.class),
+                new WarrantyService(settingsRepo),
+                Mockito.mock(ActivityLogService.class),
+                settingsRepo,
+                Mockito.mock(QrCodeService.class)
+        );
 
-        // Two consecutive reads should hit Firestore only once
-        repo.findAll();
-        repo.findAll();
-        verify(collection, times(1)).get();
-
-        // Saving a dealer evicts cache so the next findAll queries Firestore again
-        repo.save(Dealer.builder().dealerId("DLR-1").name("Test").build());
-        repo.findAll();
-        verify(collection, times(2)).get();
+        List<Lot> result = lotService.getAllLots(null, null, null, null);
+        assertEquals(25, result.size());
+        verify(settingsRepo, times(1)).getSettings();
     }
 }
