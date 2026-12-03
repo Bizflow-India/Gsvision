@@ -16,15 +16,24 @@ import java.util.concurrent.ExecutionException;
 public class ProductRepository {
 
     private static final String COLLECTION_NAME = "products";
+    private static final long CACHE_TTL_MS = 30_000L;
     private final Firestore firestore;
+    private volatile List<Product> allCache;
+    private volatile long allCacheAtMs = 0L;
 
     public ProductRepository(Firestore firestore) {
         this.firestore = firestore;
     }
 
+    public void evictCache() {
+        allCache = null;
+        allCacheAtMs = 0L;
+    }
+
     public Product save(Product product) throws ExecutionException, InterruptedException {
         DocumentReference docRef = firestore.collection(COLLECTION_NAME).document(product.getProductId());
         docRef.set(product).get();
+        evictCache();
         return product;
     }
 
@@ -48,11 +57,18 @@ public class ProductRepository {
     }
 
     public List<Product> findAll() throws ExecutionException, InterruptedException {
+        long now = System.currentTimeMillis();
+        List<Product> cached = allCache;
+        if (cached != null && (now - allCacheAtMs) < CACHE_TTL_MS) {
+            return new ArrayList<>(cached);
+        }
         List<Product> products = new ArrayList<>();
         ApiFuture<QuerySnapshot> future = firestore.collection(COLLECTION_NAME).get();
         for (QueryDocumentSnapshot document : future.get().getDocuments()) {
             products.add(document.toObject(Product.class));
         }
+        allCache = List.copyOf(products);
+        allCacheAtMs = System.currentTimeMillis();
         return products;
     }
 

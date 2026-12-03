@@ -16,15 +16,24 @@ import java.util.concurrent.ExecutionException;
 public class LotRepository {
 
     private static final String COLLECTION_NAME = "lots";
+    private static final long CACHE_TTL_MS = 20_000L;
     private final Firestore firestore;
+    private volatile List<Lot> allCache;
+    private volatile long allCacheAtMs = 0L;
 
     public LotRepository(Firestore firestore) {
         this.firestore = firestore;
     }
 
+    public void evictCache() {
+        allCache = null;
+        allCacheAtMs = 0L;
+    }
+
     public Lot save(Lot lot) throws ExecutionException, InterruptedException {
         DocumentReference docRef = firestore.collection(COLLECTION_NAME).document(lot.getLotId());
         docRef.set(lot).get();
+        evictCache();
         return lot;
     }
 
@@ -70,11 +79,18 @@ public class LotRepository {
     }
 
     public List<Lot> findAll() throws ExecutionException, InterruptedException {
+        long now = System.currentTimeMillis();
+        List<Lot> cached = allCache;
+        if (cached != null && (now - allCacheAtMs) < CACHE_TTL_MS) {
+            return new ArrayList<>(cached);
+        }
         List<Lot> lots = new ArrayList<>();
         ApiFuture<QuerySnapshot> future = firestore.collection(COLLECTION_NAME).get();
         for (QueryDocumentSnapshot document : future.get().getDocuments()) {
             lots.add(document.toObject(Lot.class));
         }
+        allCache = List.copyOf(lots);
+        allCacheAtMs = System.currentTimeMillis();
         return lots;
     }
 

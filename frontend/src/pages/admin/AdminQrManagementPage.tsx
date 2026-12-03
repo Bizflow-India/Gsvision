@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { adminApi } from '../../services/api';
 import { Lot } from '../../types';
 import { StatusBadge } from '../../components/common/Badge';
 import { LotStickerPrint } from '../../components/qr/LotStickerPrint';
-import { QrScannerModal } from '../../components/common/QrScannerModal';
 import { QrCode, Search, Download, Printer, Camera, Boxes, X } from 'lucide-react';
+
+const QrScannerModal = lazy(() =>
+  import('../../components/common/QrScannerModal').then((m) => ({ default: m.QrScannerModal }))
+);
 
 export const AdminQrManagementPage: React.FC = () => {
   const [lots, setLots] = useState<Lot[]>([]);
@@ -162,8 +165,12 @@ export const AdminQrManagementPage: React.FC = () => {
         </div>
       )}
 
-      {/* Scanner Modal */}
-      <QrScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} />
+      {/* Scanner Modal (lazy loaded only when opened) */}
+      {isScannerOpen && (
+        <Suspense fallback={null}>
+          <QrScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

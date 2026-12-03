@@ -15,15 +15,28 @@ import java.util.concurrent.ExecutionException;
 public class ProductQrRepository {
 
     public static final String COLLECTION_NAME = "product_qr_inventory";
+    private static final long CACHE_TTL_MS = 20_000L;
     private final Firestore firestore;
+    private volatile List<ProductQrCode> allUnfilteredCache;
+    private volatile long allUnfilteredCacheAtMs = 0L;
+    private volatile List<ProductQrCode> summaryCache;
+    private volatile long summaryCacheAtMs = 0L;
 
     public ProductQrRepository(Firestore firestore) {
         this.firestore = firestore;
     }
 
+    public void evictCache() {
+        allUnfilteredCache = null;
+        allUnfilteredCacheAtMs = 0L;
+        summaryCache = null;
+        summaryCacheAtMs = 0L;
+    }
+
     public ProductQrCode save(ProductQrCode qr) throws ExecutionException, InterruptedException {
         DocumentReference docRef = firestore.collection(COLLECTION_NAME).document(qr.getQrId());
         docRef.set(qr).get();
+        evictCache();
         return qr;
     }
 
@@ -47,6 +60,7 @@ public class ProductQrRepository {
             }
             batch.commit().get();
         }
+        evictCache();
         return qrList;
     }
 
@@ -118,6 +132,26 @@ public class ProductQrRepository {
 
     public List<ProductQrCode> findAll(String search, String productId, String status, int limit)
             throws ExecutionException, InterruptedException {
+        boolean isUnfilteredLarge = (productId == null || productId.isBlank())
+                && (status == null || status.isBlank())
+                && limit >= 2000;
+        if (isUnfilteredLarge) {
+            long now = System.currentTimeMillis();
+            List<ProductQrCode> cached = allUnfilteredCache;
+            if (cached != null && (now - allUnfilteredCacheAtMs) < CACHE_TTL_MS) {
+                if (search == null || search.isBlank()) {
+                    return new ArrayList<>(cached);
+                }
+                List<ProductQrCode> filtered = new ArrayList<>();
+                for (ProductQrCode qr : cached) {
+                    if (matchesSearch(qr, search)) {
+                        filtered.add(qr);
+                    }
+                }
+                return filtered;
+            }
+        }
+
         List<ProductQrCode> list = new ArrayList<>();
         Query query = firestore.collection(COLLECTION_NAME);
 
@@ -131,6 +165,7 @@ public class ProductQrRepository {
         query = query.limit(Math.min(limit, 2000));
         QuerySnapshot querySnapshot = query.get().get();
 
+        List<ProductQrCode> unfilteredSnapshot = isUnfilteredLarge ? new ArrayList<>() : null;
         for (QueryDocumentSnapshot doc : querySnapshot.getDocuments()) {
             ProductQrCode qr = doc.toObject(ProductQrCode.class);
             // Normalize quantities if reading legacy records
@@ -139,9 +174,16 @@ public class ProductQrRepository {
                 qr.setAllocatedQuantity("ALLOCATED".equalsIgnoreCase(qr.getStatus()) ? 1 : 0);
                 qr.setAvailableQuantity("ALLOCATED".equalsIgnoreCase(qr.getStatus()) ? 0 : 1);
             }
+            if (unfilteredSnapshot != null) {
+                unfilteredSnapshot.add(qr);
+            }
             if (matchesSearch(qr, search)) {
                 list.add(qr);
             }
+        }
+        if (unfilteredSnapshot != null) {
+            allUnfilteredCache = List.copyOf(unfilteredSnapshot);
+            allUnfilteredCacheAtMs = System.currentTimeMillis();
         }
         return list;
     }
@@ -176,6 +218,11 @@ public class ProductQrRepository {
      */
     public List<ProductQrCode> findBatchQuantitiesSummary(int limit)
             throws ExecutionException, InterruptedException {
+        long now = System.currentTimeMillis();
+        List<ProductQrCode> cached = summaryCache;
+        if (cached != null && (now - summaryCacheAtMs) < CACHE_TTL_MS) {
+            return new ArrayList<>(cached);
+        }
         List<ProductQrCode> list = new ArrayList<>();
         Query query = firestore.collection(COLLECTION_NAME)
                 .select("totalQuantity", "allocatedQuantity", "availableQuantity", "status")
@@ -191,6 +238,8 @@ public class ProductQrRepository {
             }
             list.add(qr);
         }
+        summaryCache = List.copyOf(list);
+        summaryCacheAtMs = System.currentTimeMillis();
         return list;
     }
 }

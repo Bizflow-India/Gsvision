@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { publicApi } from '../../services/api';
 import { PublicLotQr } from '../../types';
 import { StatusBadge } from '../../components/common/Badge';
-import { QrScannerModal } from '../../components/common/QrScannerModal';
+
+const QrScannerModal = lazy(() =>
+  import('../../components/common/QrScannerModal').then((m) => ({ default: m.QrScannerModal }))
+);
 import {
   ShieldCheck,
   AlertTriangle,
@@ -294,8 +297,12 @@ export const PublicScanPage: React.FC = () => {
         </button>
       </footer>
 
-      {/* Scanner Modal */}
-      <QrScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} />
+      {/* Scanner Modal (lazy loaded only when opened) */}
+      {isScannerOpen && (
+        <Suspense fallback={null}>
+          <QrScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

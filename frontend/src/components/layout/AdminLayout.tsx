@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { warmUpBackend } from '../../services/api';
 import {
   LayoutDashboard,
   Users,
@@ -14,14 +15,23 @@ import {
   Menu,
   X
 } from 'lucide-react';
-import { QrScannerModal } from '../common/QrScannerModal';
 import { cn } from '../../utils/cn';
+
+const QrScannerModal = lazy(() =>
+  import('../common/QrScannerModal').then((m) => ({ default: m.QrScannerModal }))
+);
 
 export const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Keep Render backend warm every 4 minutes while admin portal is active
+  useEffect(() => {
+    const id = window.setInterval(() => warmUpBackend(), 240_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Primary Management Modules
   const navItems = [
@@ -177,8 +187,12 @@ export const AdminLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      {/* Camera QR Scanner Modal */}
-      <QrScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} />
+      {/* Camera QR Scanner Modal (lazy loaded only when opened) */}
+      {isScannerOpen && (
+        <Suspense fallback={null}>
+          <QrScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

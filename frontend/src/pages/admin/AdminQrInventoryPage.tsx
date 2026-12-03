@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi, qrInventoryApi } from '../../services/api';
 import { Product, ProductInventorySummary, ProductQrCode } from '../../types';
 import { ProductQrStickerModal } from '../../components/qr/ProductQrStickerModal';
 import { ProductQrBatchPrintModal } from '../../components/qr/ProductQrBatchPrintModal';
-import { QrScannerModal } from '../../components/common/QrScannerModal';
+
+const QrScannerModal = lazy(() =>
+  import('../../components/common/QrScannerModal').then((m) => ({ default: m.QrScannerModal }))
+);
 import {
   QrCode,
   Search,
@@ -65,10 +68,6 @@ export const AdminQrInventoryPage: React.FC = () => {
 
   useEffect(() => {
     fetchInitialData();
-  }, []);
-
-  useEffect(() => {
-    fetchInventory();
   }, [selectedStatusFilter]);
 
   const fetchInitialData = async () => {
@@ -84,39 +83,32 @@ export const AdminQrInventoryPage: React.FC = () => {
 
   const fetchInventory = async () => {
     try {
-      // 1. Fetch products and all QRs in parallel for guaranteed fallback reliability
-      const [prodRes, qrRes] = await Promise.all([
+      // Fetch backend consolidated product-wise summary + active product list in parallel (single pass)
+      const [byProductRes, prodRes] = await Promise.all([
+        qrInventoryApi
+          .getInventoryByProduct(
+            search || undefined,
+            selectedStatusFilter !== 'ALL' ? selectedStatusFilter : undefined
+          )
+          .catch(() => null),
         adminApi.getProducts().catch(() => ({ data: { success: false, data: [] } })),
-        qrInventoryApi.getAllQrs(undefined, undefined, undefined, 2000).catch(() => ({ data: { success: false, data: [] } })),
       ]);
 
-      const loadedProducts: Product[] = (prodRes.data.success && prodRes.data.data) ? prodRes.data.data : [];
-      const loadedQrs: ProductQrCode[] = (qrRes.data.success && qrRes.data.data) ? qrRes.data.data : [];
-
+      const loadedProducts: Product[] = prodRes.data.success && prodRes.data.data ? prodRes.data.data : [];
       setProducts(loadedProducts);
       if (loadedProducts.length > 0 && !genProductId) {
         setGenProductId(loadedProducts[0].productId);
       }
 
-      // 2. Also attempt backend by-product endpoint
-      let backendSummaries: ProductInventorySummary[] | null = null;
-      try {
-        const byProductRes = await qrInventoryApi.getInventoryByProduct(
-          search || undefined,
-          selectedStatusFilter !== 'ALL' ? selectedStatusFilter : undefined
-        );
-        if (byProductRes.data.success && byProductRes.data.data && byProductRes.data.data.length > 0) {
-          backendSummaries = byProductRes.data.data;
-        }
-      } catch (e) {
-        // Backend by-product endpoint may be unavailable if backend hasn't been reloaded yet; use client consolidation
-      }
-
-      // 3. If backend summary is available, use it; otherwise compute client-side consolidation
       let consolidated: ProductInventorySummary[] = [];
-      if (backendSummaries && backendSummaries.length > 0) {
-        consolidated = backendSummaries;
+      if (byProductRes && byProductRes.data.success && byProductRes.data.data) {
+        consolidated = byProductRes.data.data;
       } else {
+        // Fallback only if backend by-product endpoint fails
+        const qrRes = await qrInventoryApi
+          .getAllQrs(undefined, undefined, undefined, 2000)
+          .catch(() => ({ data: { success: false, data: [] } }));
+        const loadedQrs: ProductQrCode[] = qrRes.data.success && qrRes.data.data ? qrRes.data.data : [];
         consolidated = consolidateClientInventory(loadedProducts, loadedQrs);
       }
 
@@ -1113,8 +1105,12 @@ export const AdminQrInventoryPage: React.FC = () => {
         />
       )}
 
-      {/* Camera QR Scanner Modal */}
-      <QrScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} />
+      {/* Camera QR Scanner Modal (lazy loaded only when opened) */}
+      {isScannerOpen && (
+        <Suspense fallback={null}>
+          <QrScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

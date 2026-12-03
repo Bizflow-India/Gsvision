@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { authApi } from '../services/api';
+import { authApi, clearApiCache } from '../services/api';
 import { UserAccount } from '../types';
 
 interface AuthContextType {
@@ -33,6 +33,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const clearAuth = () => {
+    clearApiCache();
     localStorage.removeItem('gsvision_admin_token');
     sessionStorage.removeItem('gsvision_admin_token');
     setUser(null);

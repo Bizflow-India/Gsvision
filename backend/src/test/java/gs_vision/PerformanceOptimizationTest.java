@@ -105,4 +105,35 @@ class PerformanceOptimizationTest {
         verify(qrRepo, times(1)).findBatchQuantitiesSummary(5000);
         verify(qrRepo, never()).findAll(any(), any(), any(), anyInt());
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void dealerRepository_cachesFindAllAndEvictsOnSave() throws Exception {
+        Firestore firestore = Mockito.mock(Firestore.class);
+        com.google.cloud.firestore.CollectionReference collection = Mockito.mock(com.google.cloud.firestore.CollectionReference.class);
+        com.google.cloud.firestore.DocumentReference docRef = Mockito.mock(com.google.cloud.firestore.DocumentReference.class);
+        com.google.api.core.ApiFuture<com.google.cloud.firestore.QuerySnapshot> queryFuture = Mockito.mock(com.google.api.core.ApiFuture.class);
+        com.google.cloud.firestore.QuerySnapshot querySnapshot = Mockito.mock(com.google.cloud.firestore.QuerySnapshot.class);
+        com.google.api.core.ApiFuture<com.google.cloud.firestore.WriteResult> writeFuture = Mockito.mock(com.google.api.core.ApiFuture.class);
+
+        when(firestore.collection("dealers")).thenReturn(collection);
+        when(collection.get()).thenReturn(queryFuture);
+        when(queryFuture.get()).thenReturn(querySnapshot);
+        when(querySnapshot.getDocuments()).thenReturn(List.of());
+        when(collection.document(anyString())).thenReturn(docRef);
+        doReturn(writeFuture).when(docRef).set(any(Dealer.class));
+        when(writeFuture.get()).thenReturn(null);
+
+        DealerRepository repo = new DealerRepository(firestore);
+
+        // Two consecutive reads should hit Firestore only once
+        repo.findAll();
+        repo.findAll();
+        verify(collection, times(1)).get();
+
+        // Saving a dealer evicts cache so the next findAll queries Firestore again
+        repo.save(Dealer.builder().dealerId("DLR-1").name("Test").build());
+        repo.findAll();
+        verify(collection, times(2)).get();
+    }
 }
