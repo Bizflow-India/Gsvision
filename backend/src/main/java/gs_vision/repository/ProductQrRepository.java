@@ -169,4 +169,28 @@ public class ProductQrRepository {
                 .count().get().get();
         return snapshot.getCount();
     }
+
+    /**
+     * Lightweight projection fetching only quantity/status fields for dashboard KPIs
+     * without downloading large base64 qrCodeDataUrl strings.
+     */
+    public List<ProductQrCode> findBatchQuantitiesSummary(int limit)
+            throws ExecutionException, InterruptedException {
+        List<ProductQrCode> list = new ArrayList<>();
+        Query query = firestore.collection(COLLECTION_NAME)
+                .select("totalQuantity", "allocatedQuantity", "availableQuantity", "status")
+                .limit(Math.min(limit, 5000));
+        QuerySnapshot querySnapshot = query.get().get();
+
+        for (QueryDocumentSnapshot doc : querySnapshot.getDocuments()) {
+            ProductQrCode qr = doc.toObject(ProductQrCode.class);
+            if (qr.getTotalQuantity() <= 0) {
+                qr.setTotalQuantity(1);
+                qr.setAllocatedQuantity("ALLOCATED".equalsIgnoreCase(qr.getStatus()) ? 1 : 0);
+                qr.setAvailableQuantity("ALLOCATED".equalsIgnoreCase(qr.getStatus()) ? 0 : 1);
+            }
+            list.add(qr);
+        }
+        return list;
+    }
 }

@@ -7,6 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
@@ -38,12 +40,52 @@ public class DashboardService {
         this.warrantyService = warrantyService;
     }
 
+    private <T> CompletableFuture<T> supplyBlocking(ThrowingSupplier<T> supplier) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return supplier.get();
+            } catch (Exception e) {
+                throw new CompletionException(e);
+            }
+        });
+    }
+
+    @FunctionalInterface
+    private interface ThrowingSupplier<T> {
+        T get() throws Exception;
+    }
+
+    private <T> T unwrapFuture(CompletableFuture<T> future) throws ExecutionException, InterruptedException {
+        try {
+            return future.get();
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof CompletionException && cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            if (cause instanceof ExecutionException ee) throw ee;
+            if (cause instanceof InterruptedException ie) throw ie;
+            if (cause instanceof RuntimeException re) throw re;
+            throw new ExecutionException(cause);
+        }
+    }
+
     public DashboardStatsResponse getAdminDashboardStats() throws ExecutionException, InterruptedException {
-        List<Dealer> dealers = dealerRepository.findAll();
-        List<Product> products = productRepository.findAll();
-        List<Lot> lots = lotRepository.findAll();
-        List<WarrantyClaim> claims = claimRepository.findAll();
-        List<ActivityLog> recentLogs = activityLogRepository.findRecent(10);
+        // Warm settings cache before parallel fan-out so warranty evaluations hit memory cache
+        warrantyService.evaluateWarrantyStatus("2099-01-01", "ACTIVE");
+
+        CompletableFuture<List<Dealer>> dealersFuture = supplyBlocking(dealerRepository::findAll);
+        CompletableFuture<List<Product>> productsFuture = supplyBlocking(productRepository::findAll);
+        CompletableFuture<List<Lot>> lotsFuture = supplyBlocking(lotRepository::findAll);
+        CompletableFuture<List<WarrantyClaim>> claimsFuture = supplyBlocking(claimRepository::findAll);
+        CompletableFuture<List<ActivityLog>> recentLogsFuture = supplyBlocking(() -> activityLogRepository.findRecent(10));
+        CompletableFuture<List<ProductQrCode>> batchesFuture = supplyBlocking(() -> productQrRepository.findBatchQuantitiesSummary(5000));
+
+        List<Dealer> dealers = unwrapFuture(dealersFuture);
+        List<Product> products = unwrapFuture(productsFuture);
+        List<Lot> lots = unwrapFuture(lotsFuture);
+        List<WarrantyClaim> claims = unwrapFuture(claimsFuture);
+        List<ActivityLog> recentLogs = unwrapFuture(recentLogsFuture);
 
         long totalDealers = dealers.size();
         long activeDealers = dealers.stream().filter(d -> "ACTIVE".equalsIgnoreCase(d.getAccountStatus())).count();
@@ -111,7 +153,7 @@ public class DashboardService {
                 "VOID", voidWarranties
         );
 
-        List<ProductQrCode> allBatches = productQrRepository.findAll(null, null, null, 5000);
+        List<ProductQrCode> allBatches = unwrapFuture(batchesFuture);
         long totalBatches = allBatches.size();
         long totalUnitsGenerated = 0;
         long totalAllocatedUnits = 0;

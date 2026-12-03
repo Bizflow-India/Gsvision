@@ -1,5 +1,6 @@
 package gs_vision.repository;
 
+import com.google.api.core.ApiFuture;
 import com.google.cloud.firestore.*;
 import gs_vision.model.ActivityLog;
 import lombok.extern.slf4j.Slf4j;
@@ -8,12 +9,19 @@ import org.springframework.stereotype.Repository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 @Slf4j
 @Repository
 public class ActivityLogRepository {
 
     private static final String COLLECTION_NAME = "activity_logs";
+    private static final Executor LOG_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "activity-log-writer");
+        t.setDaemon(true);
+        return t;
+    });
     private final Firestore firestore;
 
     public ActivityLogRepository(Firestore firestore) {
@@ -23,10 +31,17 @@ public class ActivityLogRepository {
     public ActivityLog save(ActivityLog logEntity) {
         try {
             DocumentReference docRef = firestore.collection(COLLECTION_NAME).document(logEntity.getLogId());
-            docRef.set(logEntity).get();
+            ApiFuture<WriteResult> future = docRef.set(logEntity);
+            future.addListener(() -> {
+                try {
+                    future.get();
+                } catch (Exception e) {
+                    log.warn("Async activity log persistence failed: {}", e.getMessage());
+                }
+            }, LOG_EXECUTOR);
             return logEntity;
         } catch (Exception e) {
-            log.error("Failed to persist activity log: {}", e.getMessage());
+            log.error("Failed to schedule activity log: {}", e.getMessage());
             return logEntity;
         }
     }

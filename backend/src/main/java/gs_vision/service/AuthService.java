@@ -127,8 +127,14 @@ public class AuthService {
         String raw = identifier.trim().toLowerCase();
         String normalizedEmail = raw.contains("@") ? raw : raw + "@gsvision.com";
 
-        // If the system has not been initialized yet, auto-bootstrap the first Super Admin
-        if (isSetupRequired()) {
+        // Look up administrator first to avoid an extra Firestore setup check on normal logins
+        Optional<UserAccount> userOpt = userRepository.findByEmail(normalizedEmail);
+        if (userOpt.isEmpty() && !raw.equals(normalizedEmail)) {
+            userOpt = userRepository.findByEmail(raw);
+        }
+
+        // If no user matched and the system has not been initialized yet, auto-bootstrap the first Super Admin
+        if (userOpt.isEmpty() && isSetupRequired()) {
             log.info("System uninitialized. Auto-bootstrapping first Super Admin for: {}", normalizedEmail);
             String displayName = raw.equals("admin") ? "GS Vision Super Admin" : raw;
             String passwordHash = BCrypt.hashpw(password, BCrypt.gensalt(10));
@@ -170,13 +176,6 @@ public class AuthService {
             resp.put("token", token);
             resp.put("user", getCurrentUserProfile(newAdmin));
             return resp;
-        }
-
-        // System already initialized: look up administrator
-        Optional<UserAccount> userOpt = userRepository.findByEmail(normalizedEmail);
-        if (userOpt.isEmpty()) {
-            // Also check raw identifier without suffix
-            userOpt = userRepository.findByEmail(raw);
         }
 
         if (userOpt.isEmpty()) {

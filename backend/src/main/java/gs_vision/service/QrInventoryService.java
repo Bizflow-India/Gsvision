@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 
 @Slf4j
@@ -292,8 +294,24 @@ public class QrInventoryService {
      */
     public List<ProductInventorySummaryDto> getInventoryByProduct(String search, String status)
             throws ExecutionException, InterruptedException {
-        List<Product> products = productRepository.findAll();
-        List<ProductQrCode> allQrs = productQrRepository.findAll(null, null, null, 10000);
+        CompletableFuture<List<Product>> productsFuture = CompletableFuture.supplyAsync(() -> {
+            try {
+                return productRepository.findAll();
+            } catch (Exception e) {
+                throw new CompletionException(e);
+            }
+        });
+        CompletableFuture<List<ProductQrCode>> qrsFuture = CompletableFuture.supplyAsync(() -> {
+            try {
+                return productQrRepository.findAll(null, null, null, 10000);
+            } catch (Exception e) {
+                throw new CompletionException(e);
+            }
+        });
+
+        CompletableFuture.allOf(productsFuture, qrsFuture).join();
+        List<Product> products = productsFuture.get();
+        List<ProductQrCode> allQrs = qrsFuture.get();
 
         // Group QRs by productId
         Map<String, List<ProductQrCode>> qrsByProduct = new LinkedHashMap<>();

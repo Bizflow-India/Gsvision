@@ -25,6 +25,8 @@ import { Link, useNavigate } from 'react-router-dom';
 export const AdminDashboardPage: React.FC = () => {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [slowLoading, setSlowLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [selectedLotForSticker, setSelectedLotForSticker] = useState<Lot | null>(null);
   const navigate = useNavigate();
 
@@ -33,22 +35,53 @@ export const AdminDashboardPage: React.FC = () => {
   }, []);
 
   const fetchStats = async () => {
+    setLoading(true);
+    setError(null);
+    setSlowLoading(false);
+    const slowTimer = window.setTimeout(() => setSlowLoading(true), 3000);
     try {
       const res = await adminApi.getDashboardStats();
       if (res.data.success) {
         setStats(res.data.data);
+      } else {
+        setError(res.data.message || 'Unable to load dashboard statistics.');
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load dashboard statistics', err);
+      setError(err.response?.data?.message || err.message || 'Server took too long to respond.');
     } finally {
+      window.clearTimeout(slowTimer);
       setLoading(false);
     }
   };
 
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-[60vh]">
+      <div className="p-8 flex flex-col items-center justify-center min-h-[60vh] gap-3 text-center">
         <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+        <p className="text-sm font-semibold text-slate-700">Loading dashboard metrics...</p>
+        {slowLoading && (
+          <p className="text-xs text-slate-500 max-w-md">
+            Waking up the cloud backend server after inactivity. This first request can take 30–45 seconds; subsequent pages will load much faster.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (error && !stats) {
+    return (
+      <div className="p-8 flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center">
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 max-w-md">
+          <p className="text-sm font-bold text-red-700">Failed to load dashboard</p>
+          <p className="text-xs text-red-600 mt-1">{error}</p>
+        </div>
+        <button
+          onClick={fetchStats}
+          className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700"
+        >
+          Retry Loading Dashboard
+        </button>
       </div>
     );
   }
