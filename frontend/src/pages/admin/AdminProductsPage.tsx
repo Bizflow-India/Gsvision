@@ -11,8 +11,10 @@ import {
   Tag,
   Shield,
   Layers,
+  Printer,
   X
 } from 'lucide-react';
+import { ProductLabelPrintModal } from '../../components/product/ProductLabelPrintModal';
 
 export const AdminProductsPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -23,6 +25,8 @@ export const AdminProductsPage: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [labelModalProduct, setLabelModalProduct] = useState<Product | null>(null);
+  const [justCreatedLabel, setJustCreatedLabel] = useState(false);
 
   const categories = [
     'IP Camera',
@@ -46,8 +50,9 @@ export const AdminProductsPage: React.FC = () => {
     defaultWarrantyYears: 1,
     imageUrl: '',
     specResolution: '4K (8MP)',
-    specLens: '2.8mm',
-    specNightVision: '30m Color IR',
+    specLens: '3.6mm',
+    specNightVision: 'White Light Distance : 20mtr',
+    specPower: '12V 160mA,2W MAX',
   });
 
   useEffect(() => {
@@ -85,10 +90,18 @@ export const AdminProductsPage: React.FC = () => {
           Resolution: formData.specResolution,
           Lens: formData.specLens,
           NightVision: formData.specNightVision,
+          Power: formData.specPower,
         },
       };
 
-      await adminApi.createProduct(payload);
+      const res = await adminApi.createProduct(payload);
+      const createdProduct: Product = res.data?.data || {
+        productId: `prod-${Date.now()}`,
+        productCode: '',
+        ...payload,
+        active: true,
+        createdAt: new Date().toISOString(),
+      };
       setIsAddModalOpen(false);
       setFormData({
         name: '',
@@ -98,10 +111,13 @@ export const AdminProductsPage: React.FC = () => {
         defaultWarrantyYears: 1,
         imageUrl: '',
         specResolution: '4K (8MP)',
-        specLens: '2.8mm',
-        specNightVision: '30m Color IR',
+        specLens: '3.6mm',
+        specNightVision: 'White Light Distance : 20mtr',
+        specPower: '12V 160mA,2W MAX',
       });
       fetchProducts();
+      setJustCreatedLabel(true);
+      setLabelModalProduct(createdProduct);
     } catch (err: any) {
       setFormError(err.response?.data?.message || err.message || 'Failed to create product');
     } finally {
@@ -234,20 +250,33 @@ export const AdminProductsPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <div className="text-[11px] text-slate-500">
                   Default Warranty: <strong className="text-slate-900">{product.defaultWarrantyYears} Yr</strong>
                 </div>
-                <button
-                  onClick={() => handleToggleStatus(product.productId, product.active)}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
-                    product.active
-                      ? 'bg-rose-50 text-rose-600 hover:bg-rose-100'
-                      : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
-                  }`}
-                >
-                  {product.active ? 'Deactivate' : 'Activate'}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setJustCreatedLabel(false);
+                      setLabelModalProduct(product);
+                    }}
+                    className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 inline-flex items-center gap-1"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Print Label
+                  </button>
+                  <button
+                    onClick={() => handleToggleStatus(product.productId, product.active)}
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
+                      product.active
+                        ? 'bg-rose-50 text-rose-600 hover:bg-rose-100'
+                        : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                    }`}
+                  >
+                    {product.active ? 'Deactivate' : 'Activate'}
+                  </button>
+                </div>
               </div>
             </div>
           ))
@@ -330,7 +359,7 @@ export const AdminProductsPage: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Resolution</label>
                   <input
@@ -350,11 +379,21 @@ export const AdminProductsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Night Vision</label>
+                  <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Light / Night Vision</label>
                   <input
                     type="text"
                     value={formData.specNightVision}
                     onChange={(e) => setFormData({ ...formData, specNightVision: e.target.value })}
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Power Rating</label>
+                  <input
+                    type="text"
+                    value={formData.specPower}
+                    onChange={(e) => setFormData({ ...formData, specPower: e.target.value })}
+                    placeholder="12V 160mA,2W MAX"
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
                   />
                 </div>
@@ -393,6 +432,14 @@ export const AdminProductsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Product Label Print Modal */}
+      <ProductLabelPrintModal
+        product={labelModalProduct}
+        isOpen={Boolean(labelModalProduct)}
+        justCreated={justCreatedLabel}
+        onClose={() => setLabelModalProduct(null)}
+      />
     </div>
   );
 };

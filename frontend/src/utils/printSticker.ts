@@ -1,4 +1,5 @@
 import { Lot, ProductQrCode } from '../types';
+import { generateCode128Svg } from './code128Barcode';
 
 const escapeHtml = (value?: string | number | null): string => {
   if (value === undefined || value === null) return '';
@@ -131,6 +132,71 @@ const printHtmlInIframe = (title: string, bodyHtml: string): void => {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(2.25in, 1fr));
       gap: 6px;
+    }
+    .product-label-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(2.8in, 1fr));
+      gap: 8px;
+    }
+    .product-label-card {
+      width: 100%;
+      max-width: 3.1in;
+      color: #000000;
+      padding: 6px 8px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .pl-logo-row {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      margin-bottom: 3px;
+      padding-left: 4px;
+    }
+    .pl-title {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin: 0 0 2px 0;
+    }
+    .pl-model-row {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 2px;
+    }
+    .pl-spec-line {
+      font-size: 12.5px;
+      font-weight: 800;
+      line-height: 1.22;
+      margin-bottom: 2px;
+    }
+    .pl-barcode-wrap {
+      margin: 4px 0 2px 0;
+      width: 100%;
+    }
+    .pl-serial {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+    }
+    .pl-footer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+    .pl-footer-addr {
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.25;
     }
     .sticker-card {
       width: 100%;
@@ -329,4 +395,64 @@ export const printLotBoxSticker = async (lot: Lot): Promise<void> => {
   });
 
   printHtmlInIframe(`GS Vision Lot Sticker - ${lot.lotNumber}`, bodyHtml);
+};
+
+export interface ProductLabelPrintData {
+  title: string;
+  modelNumber: string;
+  lens: string;
+  lightDistance: string;
+  powerRating: string;
+  serialNumber: string;
+  manufacturedBy: string;
+  originText: string;
+  addressLine1: string;
+  addressLine2: string;
+}
+
+export const GSVISION_LABEL_LOGO_SVG = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 155 62" width="118" height="47" style="display:block;">
+  <g transform="translate(36, 2)">
+    <circle cx="22" cy="18" r="15" fill="none" stroke="#000000" stroke-width="3.2"/>
+    <path d="M9 18 C14 10, 30 10, 35 18 C30 26, 14 26, 9 18 Z" fill="none" stroke="#000000" stroke-width="2.6"/>
+    <circle cx="22" cy="18" r="4.8" fill="#000000"/>
+    <circle cx="23.5" cy="16.5" r="1.4" fill="#ffffff"/>
+  </g>
+  <text x="2" y="56" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="900" letter-spacing="-0.5" fill="#000000">GSvision</text>
+</svg>
+`;
+
+const renderProductLabelHtml = (item: ProductLabelPrintData): string => {
+  const barcode = generateCode128Svg(item.serialNumber, { height: 34, barWidth: 1.35, quietZone: 2 });
+  return `
+    <div class="product-label-card">
+      <div class="pl-logo-row">${GSVISION_LABEL_LOGO_SVG}</div>
+      <div class="pl-title">${escapeHtml(item.title)}</div>
+      <div class="pl-model-row">
+        <span>Model: ${escapeHtml(item.modelNumber)}</span>
+        ${item.lens ? `<span>${escapeHtml(item.lens)}</span>` : ''}
+      </div>
+      ${item.lightDistance ? `<div class="pl-spec-line">${escapeHtml(item.lightDistance)}</div>` : ''}
+      ${item.powerRating ? `<div class="pl-spec-line">${escapeHtml(item.powerRating)}</div>` : ''}
+      <div class="pl-barcode-wrap">${barcode.svg}</div>
+      <div class="pl-serial">SN:${escapeHtml(item.serialNumber)}</div>
+      <div class="pl-footer-top">
+        <span>Manufactured By: ${escapeHtml(item.manufacturedBy)}</span>
+        <span>${escapeHtml(item.originText)}</span>
+      </div>
+      <div class="pl-footer-addr">Address : ${escapeHtml(item.addressLine1)}</div>
+      <div class="pl-footer-addr">${escapeHtml(item.addressLine2)}</div>
+    </div>
+  `;
+};
+
+export const printProductLabels = (items: ProductLabelPrintData[]): void => {
+  if (!items || items.length === 0) return;
+
+  const bodyHtml =
+    items.length === 1
+      ? renderProductLabelHtml(items[0])
+      : `<div class="product-label-grid">${items.map(renderProductLabelHtml).join('')}</div>`;
+
+  printHtmlInIframe(`GS Vision Product Label - ${items[0].modelNumber}`, bodyHtml);
 };
