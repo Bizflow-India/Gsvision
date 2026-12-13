@@ -13,6 +13,7 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [slowNotice, setSlowNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Initial Admin Setup dialog state
@@ -41,7 +42,9 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSlowNotice(false);
     setLoading(true);
+    const slowTimer = window.setTimeout(() => setSlowNotice(true), 3000);
 
     try {
       const trimmedIdentifier = email.trim();
@@ -64,6 +67,8 @@ export const LoginPage: React.FC = () => {
       const msg = err.response?.data?.message || err.message || 'Authentication failed. Please verify your credentials.';
       setError(msg);
     } finally {
+      window.clearTimeout(slowTimer);
+      setSlowNotice(false);
       setLoading(false);
     }
   };
@@ -219,6 +224,11 @@ export const LoginPage: React.FC = () => {
                 </>
               )}
             </button>
+            {loading && slowNotice && (
+              <p className="text-[11px] text-center text-blue-300/90 mt-2">
+                Waking up backend server — first request after idle may take ~20s...
+              </p>
+            )}
           </form>
 
           {/* Secure First-Time Admin Setup Trigger */}

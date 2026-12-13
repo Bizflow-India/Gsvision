@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 
 @Slf4j
@@ -22,22 +23,24 @@ public class ActivityLogService {
     }
 
     public void log(String action, String entityType, String entityId, String performedBy, String description, Map<String, Object> details) {
-        try {
-            ActivityLog logEntry = ActivityLog.builder()
-                    .logId("LOG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
-                    .action(action)
-                    .entityType(entityType)
-                    .entityId(entityId)
-                    .performedBy(performedBy != null ? performedBy : "SYSTEM")
-                    .description(description)
-                    .details(details)
-                    .timestamp(Instant.now().toString())
-                    .build();
+        CompletableFuture.runAsync(() -> {
+            try {
+                ActivityLog logEntry = ActivityLog.builder()
+                        .logId("LOG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
+                        .action(action)
+                        .entityType(entityType)
+                        .entityId(entityId)
+                        .performedBy(performedBy != null ? performedBy : "SYSTEM")
+                        .description(description)
+                        .details(details)
+                        .timestamp(Instant.now().toString())
+                        .build();
 
-            repository.save(logEntry);
-        } catch (Exception e) {
-            log.warn("Failed to record activity log: {}", e.getMessage());
-        }
+                repository.save(logEntry);
+            } catch (Exception e) {
+                log.warn("Failed to record activity log: {}", e.getMessage());
+            }
+        });
     }
 
     public List<ActivityLog> getRecentLogs(int limit) throws ExecutionException, InterruptedException {

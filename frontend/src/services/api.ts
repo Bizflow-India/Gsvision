@@ -20,18 +20,24 @@ import {
 
 const rawApiBase = (import.meta as any).env?.VITE_API_BASE_URL as string | undefined;
 const trimmedApiBase = rawApiBase?.trim().replace(/\/+$/, '');
+const DIRECT_RENDER_ORIGIN = 'https://gsvision.onrender.com';
+const DIRECT_RENDER_API = `${DIRECT_RENDER_ORIGIN}/api`;
+
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
 const API_BASE = trimmedApiBase
   ? trimmedApiBase.endsWith('/api')
     ? trimmedApiBase
     : `${trimmedApiBase}/api`
-  : '/api';
-
-const DIRECT_RENDER_ORIGIN = 'https://gsvision.onrender.com';
-const DIRECT_RENDER_API = `${DIRECT_RENDER_ORIGIN}/api`;
+  : isLocalHost
+    ? '/api'
+    : DIRECT_RENDER_API;
 
 const api = axios.create({
   baseURL: API_BASE,
-  timeout: 45000,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -39,7 +45,7 @@ const api = axios.create({
 
 let lastWarmupAt = 0;
 export const warmUpBackend = () => {
-  if (typeof window === 'undefined' || API_BASE !== '/api') return;
+  if (typeof window === 'undefined' || isLocalHost) return;
   const now = Date.now();
   if (now - lastWarmupAt < 180_000) return;
   lastWarmupAt = now;
