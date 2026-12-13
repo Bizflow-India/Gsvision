@@ -385,16 +385,23 @@ export const printProductBatchStickers = async (qrCodes: ProductQrCode[]): Promi
   printHtmlInIframe(`GS Vision QR Sticker - ${qrCodes[0].qrId}`, bodyHtml);
 };
 
-export const printLotBoxSticker = async (lot: Lot): Promise<void> => {
-  const qrSvgHtml = await qrDataUrlToVectorSvg(lot.qrCodeDataUrl, 136);
+export const printLotBoxSticker = async (
+  lot: Lot,
+  overrides?: Partial<ProductLabelPrintData>
+): Promise<void> => {
+  const item: ProductLabelPrintData = {
+    title: overrides?.title ?? lot.productName,
+    modelNumber: overrides?.modelNumber ?? lot.productModel,
+    lens: overrides?.lens ?? '3.6mm',
+    lightDistance: overrides?.lightDistance ?? 'White Light Distance : 20mtr',
+    powerRating: overrides?.powerRating ?? '12V 160mA,2W MAX',
+    serialNumber: overrides?.serialNumber ?? lot.lotNumber,
+    marketedBy: overrides?.marketedBy ?? 'GSVISION.',
+    addressLine1: overrides?.addressLine1 ?? 'Ahilya Nagar, Sangamner,422605',
+    addressLine2: overrides?.addressLine2 ?? 'Maharashtra, INDIA',
+  };
 
-  const bodyHtml = renderUnifiedStickerHtml({
-    identifierValue: lot.lotNumber,
-    productModel: lot.productModel,
-    qrSvgHtml,
-  });
-
-  printHtmlInIframe(`GS Vision Lot Sticker - ${lot.lotNumber}`, bodyHtml);
+  printHtmlInIframe(`GS Vision Box Label - ${lot.lotNumber}`, renderProductLabelHtml(item));
 };
 
 export interface ProductLabelPrintData {
@@ -404,8 +411,7 @@ export interface ProductLabelPrintData {
   lightDistance: string;
   powerRating: string;
   serialNumber: string;
-  manufacturedBy: string;
-  originText: string;
+  marketedBy: string;
   addressLine1: string;
   addressLine2: string;
 }
@@ -437,8 +443,7 @@ const renderProductLabelHtml = (item: ProductLabelPrintData): string => {
       <div class="pl-barcode-wrap">${barcode.svg}</div>
       <div class="pl-serial">SN:${escapeHtml(item.serialNumber)}</div>
       <div class="pl-footer-top">
-        <span>Manufactured By: ${escapeHtml(item.manufacturedBy)}</span>
-        <span>${escapeHtml(item.originText)}</span>
+        <span>Marketed By: ${escapeHtml(item.marketedBy)}</span>
       </div>
       <div class="pl-footer-addr">Address : ${escapeHtml(item.addressLine1)}</div>
       <div class="pl-footer-addr">${escapeHtml(item.addressLine2)}</div>

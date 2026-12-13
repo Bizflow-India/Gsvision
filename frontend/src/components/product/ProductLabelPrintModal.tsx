@@ -44,8 +44,7 @@ export const ProductLabelPrintModal: React.FC<ProductLabelPrintModalProps> = ({
   const [lightDistance, setLightDistance] = useState('');
   const [powerRating, setPowerRating] = useState('');
   const [serialNumber, setSerialNumber] = useState('');
-  const [manufacturedBy, setManufacturedBy] = useState('GSVISION.');
-  const [originText, setOriginText] = useState('Made in India');
+  const [marketedBy, setMarketedBy] = useState('GSVISION.');
   const [addressLine1, setAddressLine1] = useState('Ahilya Nagar, Sangamner,422605');
   const [addressLine2, setAddressLine2] = useState('Maharashtra, INDIA');
   const [quantity, setQuantity] = useState(1);
@@ -85,8 +84,7 @@ export const ProductLabelPrintModal: React.FC<ProductLabelPrintModalProps> = ({
       lightDistance,
       powerRating,
       serialNumber: incrementSerial(serialNumber.trim() || buildDefaultSerial(modelNumber), idx),
-      manufacturedBy,
-      originText,
+      marketedBy,
       addressLine1,
       addressLine2,
     }));
@@ -213,29 +211,16 @@ export const ProductLabelPrintModal: React.FC<ProductLabelPrintModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
-                  Manufactured By
-                </label>
-                <input
-                  type="text"
-                  value={manufacturedBy}
-                  onChange={(e) => setManufacturedBy(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
-                  Origin Label
-                </label>
-                <input
-                  type="text"
-                  value={originText}
-                  onChange={(e) => setOriginText(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
-                />
-              </div>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
+                Marketed By
+              </label>
+              <input
+                type="text"
+                value={marketedBy}
+                onChange={(e) => setMarketedBy(e.target.value)}
+                className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -307,9 +292,8 @@ export const ProductLabelPrintModal: React.FC<ProductLabelPrintModalProps> = ({
                   SN:{serialNumber}
                 </div>
 
-                <div className="flex justify-between items-baseline text-[11px] font-extrabold leading-snug text-black">
-                  <span>Manufactured By: {manufacturedBy}</span>
-                  <span>{originText}</span>
+                <div className="text-[11px] font-extrabold leading-snug text-black">
+                  <span>Marketed By: {marketedBy}</span>
                 </div>
                 <div className="text-[11px] font-extrabold leading-snug text-black">
                   Address : {addressLine1}
